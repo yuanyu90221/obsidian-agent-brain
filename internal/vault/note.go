@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"fmt"
 
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
 	"gopkg.in/yaml.v3"
 )
 
@@ -25,6 +28,10 @@ type Note struct {
 	Frontmatter Frontmatter
 	Body        string
 	RawContent  string
+	// BodyAST 是 Body 以 goldmark 預設 CommonMark parser 解析後的根節點。
+	BodyAST ast.Node
+	// BodySource 是 BodyAST 節點內部 Segment 取出文字內容時所需的原始 byte slice。
+	BodySource []byte
 }
 
 const frontmatterDelimiter = "---"
@@ -42,12 +49,22 @@ func ParseRawNote(filePath string, rawContent []byte) (*Note, error) {
 		return nil, fmt.Errorf("解析 Frontmatter YAML 失敗: %w", err)
 	}
 
+	bodySource := []byte(body)
+
 	return &Note{
 		FilePath:    filePath,
 		Frontmatter: fm,
 		Body:        body,
 		RawContent:  string(rawContent),
+		BodyAST:     ParseBodyAST(bodySource),
+		BodySource:  bodySource,
 	}, nil
+}
+
+// ParseBodyAST 以 goldmark 預設設定的 CommonMark parser，將正文 byte slice 解析為 AST 節點樹。
+// goldmark 的預設 parser 對任何合法 UTF-8 輸入都不會解析失敗，未定義語法會被當成一般文字節點處理。
+func ParseBodyAST(body []byte) ast.Node {
+	return goldmark.DefaultParser().Parse(text.NewReader(body))
 }
 
 // splitFrontmatter 切出開頭以 "---" 包夾的 YAML 區塊與其後的正文。
