@@ -3,8 +3,11 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/yuanyu90221/obsidian-agent-brain/internal/capture"
 	"github.com/yuanyu90221/obsidian-agent-brain/internal/vault"
 )
 
@@ -36,6 +39,30 @@ func newScanCmd() *cobra.Command {
 	}
 }
 
+func newCaptureCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "capture <content...>",
+		Short: "把一段文字快速捕捉為 00_Inbox 底下的一篇筆記",
+		Args:  cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			content := strings.Join(args, " ")
+
+			note, err := capture.BuildNote(content, time.Now())
+			if err != nil {
+				return err
+			}
+
+			path, err := capture.Write(vaultRoot, note)
+			if err != nil {
+				return err
+			}
+
+			fmt.Fprintf(cmd.OutOrStdout(), "已捕捉筆記：%s（id: %s）\n", path, note.Frontmatter.ID)
+			return nil
+		},
+	}
+}
+
 func main() {
 	rootCmd := &cobra.Command{
 		Use:   "brain",
@@ -43,6 +70,7 @@ func main() {
 	}
 
 	rootCmd.AddCommand(newScanCmd())
+	rootCmd.AddCommand(newCaptureCmd())
 
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
