@@ -1,4 +1,4 @@
-.PHONY: help init tidy build run scan health test fmt vet check clean
+.PHONY: help init tidy build run scan health test bench fmt vet check clean
 
 BINARY := brain
 CMD := ./cmd/brain
@@ -26,6 +26,9 @@ health: ## 偵測 vault 中的孤立筆記與斷鏈
 
 test: ## 執行所有測試
 	go test ./...
+
+bench: ## 執行全庫分析（Scan+BuildIndex+RunHealthCheck）效能 benchmark，不影響 test 目標的預設測試套件
+	go test -run=^$$ -bench=. -benchmem ./internal/vault/...
 
 fmt: ## 檢查程式碼格式（gofmt）
 	gofmt -l .
