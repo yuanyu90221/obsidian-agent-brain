@@ -1,4 +1,4 @@
-.PHONY: help init tidy build run scan test fmt vet check clean
+.PHONY: help init tidy build run scan health test fmt vet check clean
 
 BINARY := brain
 CMD := ./cmd/brain
@@ -20,6 +20,9 @@ run: ## 執行 brain CLI（額外參數用 ARGS="..."）
 
 scan: ## 掃描 vault 目錄下所有筆記並輸出清單與統計
 	go run $(CMD) scan
+
+health: ## 偵測 vault 中的孤立筆記與斷鏈
+	go run $(CMD) health
 
 test: ## 執行所有測試
 	go test ./...

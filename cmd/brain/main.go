@@ -39,6 +39,44 @@ func newScanCmd() *cobra.Command {
 	}
 }
 
+func newHealthCmd(root string) *cobra.Command {
+	return &cobra.Command{
+		Use:   "health",
+		Short: "偵測 vault 中的孤立筆記與斷鏈",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			notes, scanErrors, err := vault.Scan(root)
+			if err != nil {
+				return err
+			}
+
+			idx := vault.BuildIndex(notes)
+			report := vault.RunHealthCheck(idx)
+
+			fmt.Fprintln(cmd.OutOrStdout(), "孤立筆記：")
+			for _, note := range report.OrphanNotes {
+				fmt.Fprintf(cmd.OutOrStdout(), "- %s (%s)\n", note.Frontmatter.Title, note.FilePath)
+			}
+
+			fmt.Fprintln(cmd.OutOrStdout(), "斷鏈：")
+			for _, link := range report.BrokenLinks {
+				fmt.Fprintf(cmd.OutOrStdout(), "- %s -> %s\n", link.Source.Frontmatter.Title, link.Target)
+			}
+
+			fmt.Fprintf(cmd.OutOrStdout(), "共 %d 篇孤立筆記，%d 筆斷鏈\n", len(report.OrphanNotes), len(report.BrokenLinks))
+
+			for _, scanErr := range scanErrors {
+				fmt.Fprintf(cmd.OutOrStdout(), "  解析失敗：%s\n", scanErr.Error())
+			}
+
+			if report.HasBrokenLinks() {
+				return fmt.Errorf("偵測到 %d 筆斷鏈", len(report.BrokenLinks))
+			}
+
+			return nil
+		},
+	}
+}
+
 func newCaptureCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "capture <content...>",
@@ -71,6 +109,7 @@ func main() {
 
 	rootCmd.AddCommand(newScanCmd())
 	rootCmd.AddCommand(newCaptureCmd())
+	rootCmd.AddCommand(newHealthCmd(vaultRoot))
 
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
