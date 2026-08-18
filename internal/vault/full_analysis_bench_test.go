@@ -17,8 +17,7 @@ func BenchmarkFullAnalysis(b *testing.B) {
 		b.Fatalf("產生合成 vault 失敗: %v", err)
 	}
 
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		notes, scanErrors, err := vault.Scan(dir)
 		if err != nil {
 			b.Fatalf("Scan 失敗: %v", err)
