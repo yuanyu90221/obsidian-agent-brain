@@ -26,3 +26,8 @@ rootCmd := &cobra.Command{
 }
 rootCmd.Execute()
 ```
+
+## Related
+
+- [[Cobra flag 綁定筆記 說明如何用 cobra.Command 的 Flags().Stri]]
+- [[Cobra 子指令樹筆記 整理 cobra.Command 底下 AddCommand 建立子指令樹]]
