@@ -2,8 +2,8 @@
 id: 20260815-090000
 title: PARA 筆記法
 date: 2026-08-15
-type: inbox-draft
-status: seed
+type: atomic-note
+status: growing
 tags: ["knowledge-base"]
 related: []
 aliases: ["PARA"]
