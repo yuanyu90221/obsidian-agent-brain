@@ -17,3 +17,4 @@ Cobra 子指令樹筆記 整理 cobra.Command 底下 AddCommand 建立子指令�
 
 - [[Cobra CLI 框架]]
 - [[Cobra flag 綁定筆記 說明如何用 cobra.Command 的 Flags().Stri]]
+- [[選用 Cobra 作為 CLI 框架]]
