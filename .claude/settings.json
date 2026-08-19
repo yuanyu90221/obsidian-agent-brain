@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bin/brain scan)",
+      "Bash(bin/brain scan --json)",
+      "Bash(bin/brain capture:*)",
+      "Bash(bin/brain health)",
+      "Bash(bin/brain health --json)"
+    ]
+  }
+}

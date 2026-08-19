@@ -68,6 +68,12 @@ obsidian-agent-brain/
 
 各指令的完整輸出格式與內部演算法定義在 `openspec/specs/brain-cli-core/spec.md`，此處只記錄「何時該用哪個指令」，不重複其細節。
 
+`scan`/`capture`/`health` 三個指令都支援 `--json` flag，輸出結構化 JSON 而非純文字。撰寫或修改任何 slash command 時，應優先以 `--json` 呼叫 `brain-cli` 並解析回傳的 JSON 欄位判斷後續動作，不應依賴解析純文字輸出的字串格式做判斷；此規範適用於新撰寫或修改的 slash command，既有（Day15/16/17）已完成、仍解析純文字輸出的 `refine-inbox`、`new-adr` 不需回頭遷移。
+
+### 結束碼判讀規則
+
+Agent 執行任一 `brain-cli` 子指令後，應以該次執行的結束碼判斷操作是否需要人工介入。非零結束碼代表工具回報的異常訊號（例如 `health` 偵測到斷鏈），Agent 應將其明確呈現給使用者；不可因為 stdout 內容看似正常，就自行判斷「應該沒事」而略過不提。
+
 ## 行為守則
 
 1. **不可竄改筆記 Frontmatter 必填欄位**：`id`、`title`、`date`、`type`、`status` 五個欄位一旦寫入，不可未經確認就修改或刪除；`title` 必須與檔名（去除 `.md`）完全一致。若操作目的就是要修正這些欄位，需先向使用者確認意圖，不可自行判斷「順手修正」。
