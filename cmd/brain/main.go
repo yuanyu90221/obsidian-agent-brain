@@ -61,6 +61,24 @@ type captureJSONOutput struct {
 	ID   string `json:"id"`
 }
 
+// graphJSONOutput 是 `graph --json` 的輸出結構，欄位對應純文字模式列出的同一批節點與邊，供 Graphify 消費。
+type graphJSONOutput struct {
+	Nodes     []graphJSONNode `json:"nodes"`
+	Edges     []graphJSONEdge `json:"edges"`
+	NodeCount int             `json:"nodeCount"`
+	EdgeCount int             `json:"edgeCount"`
+}
+
+type graphJSONNode struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+type graphJSONEdge struct {
+	Source string `json:"source"`
+	Target string `json:"target"`
+}
+
 func writeJSON(w io.Writer, v interface{}) error {
 	encoder := json.NewEncoder(w)
 	return encoder.Encode(v)
@@ -209,6 +227,60 @@ func buildHealthJSONOutput(report *vault.HealthReport, scanErrors []vault.ScanEr
 	}
 }
 
+func newGraphCmd(root string) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "graph",
+		Short: "產出全庫連結圖資料，供 Graphify 等工具消費",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			notes, _, err := vault.Scan(root)
+			if err != nil {
+				return err
+			}
+
+			idx := vault.BuildIndex(notes)
+			graph := vault.BuildGraph(idx, notes)
+
+			jsonOutput, _ := cmd.Flags().GetBool("json")
+			if jsonOutput {
+				return writeJSON(cmd.OutOrStdout(), buildGraphJSONOutput(graph))
+			}
+
+			for _, node := range graph.Nodes {
+				fmt.Fprintf(cmd.OutOrStdout(), "- [%s] %s\n", node.ID, node.Label)
+			}
+
+			for _, edge := range graph.Edges {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s -> %s\n", edge.Source, edge.Target)
+			}
+
+			fmt.Fprintf(cmd.OutOrStdout(), "共 %d 個節點，%d 條邊\n", len(graph.Nodes), len(graph.Edges))
+
+			return nil
+		},
+	}
+	cmd.Flags().Bool("json", false, "以 JSON 格式輸出結果")
+	return cmd
+}
+
+func buildGraphJSONOutput(graph *vault.Graph) graphJSONOutput {
+	nodes := make([]graphJSONNode, 0, len(graph.Nodes))
+	for _, node := range graph.Nodes {
+		nodes = append(nodes, graphJSONNode{ID: node.ID, Label: node.Label})
+	}
+
+	edges := make([]graphJSONEdge, 0, len(graph.Edges))
+	for _, edge := range graph.Edges {
+		edges = append(edges, graphJSONEdge{Source: edge.Source, Target: edge.Target})
+	}
+
+	return graphJSONOutput{
+		Nodes:     nodes,
+		Edges:     edges,
+		NodeCount: len(nodes),
+		EdgeCount: len(edges),
+	}
+}
+
 func newCaptureCmd(root string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "capture <content...>",
@@ -252,6 +324,7 @@ func main() {
 	rootCmd.AddCommand(newScanCmd(vaultRoot))
 	rootCmd.AddCommand(newCaptureCmd(vaultRoot))
 	rootCmd.AddCommand(newHealthCmd(vaultRoot))
+	rootCmd.AddCommand(newGraphCmd(vaultRoot))
 
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)

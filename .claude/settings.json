@@ -5,7 +5,9 @@
       "Bash(bin/brain scan --json)",
       "Bash(bin/brain capture:*)",
       "Bash(bin/brain health)",
-      "Bash(bin/brain health --json)"
+      "Bash(bin/brain health --json)",
+      "Bash(bin/brain graph)",
+      "Bash(bin/brain graph --json)"
     ]
   }
 }
