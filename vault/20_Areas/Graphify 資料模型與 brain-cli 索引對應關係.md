@@ -16,3 +16,4 @@ aliases: []
 ## Related
 
 - [[Graphify 匯出格式規劃]]
+- [[brain graph 子指令與 Cobra、Graphify 的交集]]

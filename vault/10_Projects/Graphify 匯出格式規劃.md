@@ -16,3 +16,4 @@ aliases: []
 ## Related
 
 - [[Graphify 資料模型與 brain-cli 索引對應關係]]
+- [[brain graph 子指令與 Cobra、Graphify 的交集]]
