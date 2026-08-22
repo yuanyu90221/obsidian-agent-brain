@@ -33,3 +33,5 @@ rootCmd.Execute()
 - [[Cobra 子指令樹筆記 整理 cobra.Command 底下 AddCommand 建立子指令樹]]
 - [[選用 Cobra 作為 CLI 框架]]
 - [[brain graph 子指令與 Cobra、Graphify 的交集]]
+- [[brain scan 大型 vault 執行逾時]]
+- [[設定檔案讀取失敗因權限被限制]]
