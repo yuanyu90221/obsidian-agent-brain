@@ -1,0 +1,125 @@
+name: Deploy Knowledge Graph to Pages
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "vault/**"
+      - "cmd/**"
+      - "internal/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build graph.html
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.25.0"
+
+      - name: brain graph --graphify
+        run: |
+          mkdir -p graphify-out
+          go run ./cmd/brain graph --graphify > graphify-out/.graphify_extract.json
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Ensure graphify is installed
+        # 版本釘死：build_from_json/cluster/to_json 等是 graphify 的內部函式，不是穩定的
+        # public API，套件升版可能改簽名。釘住目前驗證過可用的版本，要升版時手動改號再測試。
+        run: uv tool install graphifyy==0.9.48 -q
+
+      - name: Detect vault corpus
+        # 只掃 vault/，讓 GRAPH_REPORT.md 的語料統計只描述筆記，不把 cmd/、internal/
+        # 底下沒有被結構抽取的 .go 原始碼也算進去。
+        run: |
+          uv tool run --from graphifyy==0.9.48 python -c "
+          import json
+          from graphify.detect import detect
+          from pathlib import Path
+          result = detect(Path('vault'))
+          Path('graphify-out/.graphify_detect.json').write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')
+          print(f'Detected {result[\"total_files\"]} files in vault/')
+          "
+
+      - name: Build graph, cluster, analyze, export JSON
+        # 跳過 SKILL.md Step 5（LLM 語意社群命名）：CI 無 LLM key，社群名稱維持
+        # graphify 內建的 "Community N" 預設值，圖的結構（分群/god nodes/連結）不受影響。
+        # root='.'：brain-cli 產出的 source_file 已經是相對 repo 根目錄的路徑
+        # （例如 vault/00_Inbox/xxx.md），要對齊這個基準，不能用 root='vault'。
+        run: |
+          uv tool run --from graphifyy==0.9.48 python -c "
+          import json
+          from graphify.build import build_from_json
+          from graphify.cluster import cluster, score_all
+          from graphify.analyze import god_nodes, surprising_connections, suggest_questions
+          from graphify.report import generate
+          from graphify.export import to_json
+          from pathlib import Path
+
+          extraction = json.loads(Path('graphify-out/.graphify_extract.json').read_text(encoding='utf-8'))
+          detection = json.loads(Path('graphify-out/.graphify_detect.json').read_text(encoding='utf-8'))
+
+          G = build_from_json(extraction, root='.', directed=False)
+          if G.number_of_nodes() == 0:
+              raise SystemExit('Graph is empty - extraction produced no nodes.')
+
+          communities = cluster(G)
+          cohesion = score_all(G, communities)
+          tokens = {'input': extraction.get('input_tokens', 0), 'output': extraction.get('output_tokens', 0)}
+          gods = god_nodes(G)
+          surprises = surprising_connections(G, communities)
+          labels = {cid: 'Community ' + str(cid) for cid in communities}
+          questions = suggest_questions(G, communities, labels)
+
+          wrote = to_json(G, communities, 'graphify-out/graph.json')
+          if not wrote:
+              raise SystemExit('refused to shrink graphify-out/graph.json (existing graph has more nodes)')
+
+          report = generate(G, communities, cohesion, labels, gods, surprises, detection, tokens, 'vault', suggested_questions=questions)
+          Path('graphify-out/GRAPH_REPORT.md').write_text(report, encoding='utf-8')
+          print(f'Graph: {G.number_of_nodes()} nodes, {G.number_of_edges()} edges, {len(communities)} communities')
+          "
+
+      - name: Export interactive HTML
+        run: uv tool run --from graphifyy==0.9.48 graphify export html
+
+      - name: Assemble Pages site
+        run: |
+          mkdir -p _site
+          cp graphify-out/graph.html _site/index.html
+          cp graphify-out/GRAPH_REPORT.md _site/GRAPH_REPORT.md
+          cp graphify-out/graph.json _site/graph.json
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

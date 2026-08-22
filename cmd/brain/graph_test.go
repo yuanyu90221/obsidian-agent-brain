@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/yuanyu90221/obsidian-agent-brain/internal/vault"
 )
 
 func writeGraphFixtureNote(t *testing.T, dir, name, id, title, body string) {
@@ -81,6 +82,35 @@ func TestGraphCmd_EdgesOnlyReferenceExistingNodeIDs(t *testing.T) {
 		assert.True(t, nodeIDs[edge.Source])
 		assert.True(t, nodeIDs[edge.Target])
 	}
+}
+
+func TestGraphCmd_GraphifyOutput_ValidJSONMatchesExtractionSchema(t *testing.T) {
+	dir := t.TempDir()
+	writeGraphFixtureNote(t, dir, "target.md", "20260101-000000", "Target Note", "")
+	writeGraphFixtureNote(t, dir, "source.md", "20260101-000001", "Source Note", "參考 [[Target Note]] 與 [[Missing Note]]。\n")
+
+	cmd := newGraphCmd(dir)
+	require.NoError(t, cmd.Flags().Set("graphify", "true"))
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	require.NoError(t, cmd.RunE(cmd, nil))
+
+	var parsed vault.GraphifyExtraction
+	require.NoError(t, json.Unmarshal(out.Bytes(), &parsed), "輸出應為合法 JSON，且 stdout 不應混雜其他文字")
+
+	assert.Len(t, parsed.Nodes, 2)
+	assert.Len(t, parsed.Edges, 1)
+	assert.NotNil(t, parsed.Hyperedges)
+
+	for _, node := range parsed.Nodes {
+		assert.Equal(t, "document", node.FileType)
+		assert.Regexp(t, `^[a-z0-9_]+$`, node.ID)
+	}
+
+	edge := parsed.Edges[0]
+	assert.Equal(t, "references", edge.Relation)
+	assert.Equal(t, "EXTRACTED", edge.Confidence)
+	assert.Equal(t, 1.0, edge.ConfidenceScore)
 }
 
 func TestGraphCmd_BrokenLinkStillExitsZero(t *testing.T) {

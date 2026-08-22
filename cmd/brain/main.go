@@ -238,6 +238,12 @@ func newGraphCmd(root string) *cobra.Command {
 			}
 
 			idx := vault.BuildIndex(notes)
+
+			graphifyOutput, _ := cmd.Flags().GetBool("graphify")
+			if graphifyOutput {
+				return writeJSON(cmd.OutOrStdout(), vault.BuildGraphifyExtraction(idx, notes))
+			}
+
 			graph := vault.BuildGraph(idx, notes)
 
 			jsonOutput, _ := cmd.Flags().GetBool("json")
@@ -259,6 +265,7 @@ func newGraphCmd(root string) *cobra.Command {
 		},
 	}
 	cmd.Flags().Bool("json", false, "以 JSON 格式輸出結果")
+	cmd.Flags().Bool("graphify", false, "輸出符合 graphify skill extraction schema 的 JSON，可直接存成 graphify-out/.graphify_extract.json 匯入 graphify 管線")
 	return cmd
 }
 
