@@ -10,3 +10,6 @@
 .idea/
 .vscode/
 *.swp
+
+# Obsidian 本機設定
+vault/.obsidian/
